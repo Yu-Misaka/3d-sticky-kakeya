@@ -1,0 +1,849 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=26mm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{fancyhdr}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy]{hyperref}
+\setlength{\emergencystretch}{1.5em}
+
+% Colors (restrained mathematical-journal palette)
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{slate}{HTML}{4A5D73}
+\definecolor{leftbg}{HTML}{EAF2FB}
+\definecolor{leftbd}{HTML}{2B5B9A}
+\definecolor{rightbg}{HTML}{F2ECFB}
+\definecolor{rightbd}{HTML}{6B469B}
+\definecolor{extbg}{HTML}{FDF2F4}
+\definecolor{extbd}{HTML}{A63A55}
+\definecolor{rootbg}{HTML}{E7F4EE}
+\definecolor{rootbd}{HTML}{1F6E52}
+\definecolor{codekw}{HTML}{1B4F9C}
+\definecolor{codecm}{HTML}{5C6B73}
+\definecolor{codebar}{HTML}{B9C6D8}
+
+% Headers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Formalizing the 3D Sticky Kakeya Theorem in Lean~4}}
+\fancyhead[R]{\small\textit{AFM Prototype Draft (v2)}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Theorem environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Mathematical macros
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\mass}{\operatorname{mass}}
+\newcommand{\dimH}{\dim_{\mathrm{H}}}
+\newcommand{\vis}{\operatorname{vis}}
+\newcommand{\surf}{\operatorname{surf}}
+
+% Fixed-commit GitHub linking (AFM house convention, cf. Best et al. 2025)
+\newcommand{\ghrepo}{https://github.com/Yu-Misaka/3d-sticky-kakeya}
+\newcommand{\ghcommit}{7e86ebac01138e797f09ec55a866b5853245701b}
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\leanid}[1]{{\normalfont\nolinkurl{#1}}}
+\newcommand{\fpath}[1]{{\normalfont\nolinkurl{#1}}}
+\newcommand{\leanlink}[3]{{\normalfont\href{\ghrepo/blob/\ghcommit/#1\#L#2}{\nolinkurl{#3}}}}
+
+% Lean 4 inline mathematical-display listings (unnumbered, subtle left rule, Best et al. style)
+\lstdefinelanguage{Lean4}{
+  morekeywords={def,theorem,lemma,prop,Prop,Type,by,intro,obtain,exact,apply,refine,
+                import,open,namespace,end,noncomputable,section,abbrev,local,instance,
+                let,have,for,in,fun,match,with,where,structure,inductive,by_contra,simpa,rintro},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[n]{/-}{-/},
+  morestring=[b]"
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecm}\itshape,
+  frame=leftline,
+  framerule=1.5pt,
+  rulecolor=\color{codebar},
+  framesep=6pt,
+  xleftmargin=12pt,
+  xrightmargin=4pt,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  aboveskip=7pt,
+  belowskip=7pt,
+  literate=
+    {∀}{{$\forall$}}1
+    {∃}{{$\exists$}}1
+    {→}{{$\to$}}1
+    {↔}{{$\leftrightarrow$}}1
+    {∧}{{$\wedge$}}1
+    {∨}{{$\vee$}}1
+    {¬}{{$\neg$}}1
+    {≤}{{$\le$}}1
+    {≥}{{$\ge$}}1
+    {≠}{{$\ne$}}1
+    {∈}{{$\in$}}1
+    {⊆}{{$\subseteq$}}1
+    {⋃}{{$\bigcup$}}1
+    {⟨}{{$\langle$}}1
+    {⟩}{{$\rangle$}}1
+    {‖}{{$\|$}}1
+    {•}{{$\cdot$}}1
+    {ℝ}{{$\mathbb{R}$}}1
+    {ℕ}{{$\mathbb{N}$}}1
+    {ε}{{$\varepsilon$}}1
+    {η}{{$\eta$}}1
+    {δ}{{$\delta$}}1
+    {σ}{{$\sigma$}}1
+    {λ}{{$\lambda$}}1
+    {ι}{{$\iota$}}1
+    {₀}{{$_0$}}1
+    {₁}{{$_1$}}1
+    {₂}{{$_2$}}1
+    {₃}{{$_3$}}1
+}
+
+\title{\vspace{-8mm}\textbf{Formalizing the Three-Dimensional Sticky Kakeya Theorem in Lean~4}\\[4pt]
+\large\textit{Prototype Manuscript Draft in the Style of the Annals of Formalized Mathematics}}
+
+\author{%
+Mingfeng Chen \and Shaoming Guo \and Yixuan Pang \and Minxing Shen \and
+Zhihong Wang \and Zheng Yuan \and Huanyu Zheng \and Thomas Zhu%
+\thanks{Joint project of Nankai University and the ByteDance Seed AI4Math Team.
+\emph{Draft note:} Author ordering, affiliations, corresponding-author details, and the AI-usage disclosure in Section~\ref{sec:disclosures} are placeholders prepared for review by the project authors prior to any journal submission.}}
+
+\date{November 2026 (Prototype Draft v2)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present an unconditional, \texttt{sorry}-free formalization in Lean~4 of the three-dimensional sticky Kakeya volume estimate of Wang and Zahl---specifically Theorem~5.2 of \emph{The Assouad dimension of Kakeya sets in $\R^3$}---showing that any nonempty family of $\delta$-tubes in $\R^3$ satisfying the Convex Wolff Axioms at every scale with error $\delta^{-\eta}$, equipped with a $\delta^\eta$-dense shading, has shaded union of Lebesgue measure at least $\delta^\eps$ for sufficiently small $\delta$. Rather than axiomatizing external harmonic-analysis inputs, our development internalizes the full dependency chain of the proof, including Wolff's hairbrush bound, Carbery and Valdimarsson's endpoint multilinear Kakeya theorem via Borsuk--Ulam, the discretized projection and ring theorems of O'Regan--Shmerkin--Wang, the discretized Furstenberg estimate of Orponen--Shmerkin, the radial projection bootstrap of Orponen--Shmerkin--Wang, and the cinematic maximal estimate of Pramanik--Yang--Zahl. Combined with Numina's formalization of the general three-dimensional Kakeya reduction, the resulting verified interface yields an unconditional formal proof of the three-dimensional Kakeya set conjecture.
+
+Written for working mathematicians, this article explains the proof architecture, the mathematical reasoning behind our formalization choices, and the lessons uncovered along the way. Most notably, we document four substantive discrepancies between the printed literature and the proof mechanisms required by a complete argument---including two machine-checked counterexamples in Lean~4 refuting literal readings of WZ2 Proposition~7.1 (arising from unbounded slope offsets and longitudinal shifts along supporting lines) and a missing cardinality-normalization factor in WZ2 Lemma~6.6---and show how minimal geometric corrections close the contradiction without adding any hypothesis to Theorem~5.2. We also describe a dual-layer audited proof atlas that aligns an expert mathematical roadmap directly against Lean's kernel-checked dependency graph across $43{,}861$ transitive declarations.
+
+\medskip
+\noindent\textbf{MSC 2020:} 28A78, 42B25, 52C17, 68V20.\\
+\noindent\textbf{Keywords:} Kakeya conjecture, sticky Kakeya sets, Convex Wolff Axioms, harmonic analysis, geometric measure theory, Lean~4, formalized mathematics.
+\end{abstract}
+
+\newpage
+
+%======================================================================
+\section{Introduction}
+\label{sec:intro}
+%======================================================================
+
+\subsection{Mathematical context}
+
+A \emph{Kakeya set} (or Besicovitch set) in $\R^n$ is a compact subset containing a unit line segment in every direction. The Kakeya set conjecture asserts that every Kakeya set in $\R^n$ has Hausdorff and Minkowski dimension $n$. Proved in dimension two by Davies~\cite{Davies71}, the conjecture remained open in dimensions $n \ge 3$ for more than half a century despite deep connections to restriction theory, Bochner--Riesz multipliers, and incidence geometry. Wolff's hairbrush method~\cite{Wolff95} established the lower bound $\frac{n+2}{2}$ (giving $5/2$ in $\R^3$), and subsequent refinements pushed the three-dimensional bound only incrementally beyond $5/2$.
+
+A decisive breakthrough came in a trilogy of papers by Hong Wang and Joshua Zahl:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item \emph{Sticky Kakeya sets and the sticky Kakeya conjecture} (\textbf{WZ1}~\cite{WZ1}), proving that every \emph{sticky} Kakeya set in $\R^3$---one whose defining line family exhibits minimal packing dimension across scales---has Hausdorff dimension~$3$;
+\item \emph{The Assouad dimension of Kakeya sets in $\R^3$} (\textbf{WZ2}~\cite{WZ2}), transferring the sticky structural argument from direction-separated families to families satisfying the \emph{Convex Wolff Axioms} (CWA) at every scale, proving a discrete volume lower bound (\textbf{WZ2 Theorem~5.2}) and deducing that every Kakeya set in $\R^3$ has Assouad dimension~$3$;
+\item \emph{Volume estimates for unions of convex sets, and the Kakeya set conjecture in three dimensions} (\textbf{WZ3}~\cite{WZ3}), reducing the full three-dimensional Kakeya set conjecture to a multiscale sticky/non-sticky dichotomy whose sticky base case is precisely the all-scale CWA estimate of WZ2 Theorem~5.2.
+\end{enumerate}
+
+The sticky theorem is therefore both a landmark result in its own right and the analytical heart of the resolution of the three-dimensional Kakeya conjecture. Its proof is emblematic of contemporary harmonic analysis: it weaves together extremal-exponent extraction, John ellipsoids, endpoint multilinear Kakeya, discretized additive combinatorics, Furstenberg-set and radial projection estimates, $C^2$ regularity via nested trapezoid trees, and cinematic maximal bounds for curved tubes. Because these arguments routinely trade factors of $\delta^{\pm\eps}$, invoke dyadic pigeonholing on implicit subfamilies, and port entire chapters from one extremal class (WZ1) to another (WZ2), formalizing them tests not only proof-assistant infrastructure but also the exact mathematical interfaces of the literature itself.
+
+\subsection{Summary of contributions}
+
+This article reports on an unconditional, \texttt{sorry}-free Lean~4~\cite{Lean4} formalization of WZ2 Theorem~5.2 built atop Mathlib~\cite{Mathlib} on toolchain \texttt{leanprover/lean4:v4.32.0-rc1}. Specifically:
+
+\begin{enumerate}[leftmargin=2em]
+\item \textbf{An unconditional, paper-faithful formalization of WZ2 Theorem~5.2.}
+The top-level theorem \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Theorem5_2Unconditional.lean}{46}{Kakeya.Assouad.PureWZ2Theorem5_2Unconditional} establishes the literal all-scale Convex Wolff volume estimate (Section~\ref{sec:statement}) with no external proof axioms, depending solely on Lean's three standard foundations (\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}).
+
+\item \textbf{Complete internalization of six modern harmonic-analysis pillars.}
+Rather than postulating external results as axioms, we formalize the full supporting chain: Wolff's hairbrush bound~\cite{Wolff95}, Carbery--Valdimarsson's endpoint multilinear Kakeya theorem via Borsuk--Ulam~\cite{CV}, O'Regan--Shmerkin--Wang's discretized projection and ring theorems~\cite{OSW25}, Orponen--Shmerkin's discretized Furstenberg estimate~\cite{OS}, Orponen--Shmerkin--Wang's radial projection bootstrap~\cite{OSW}, and Pramanik--Yang--Zahl's cinematic maximal estimate~\cite{PYZ} (Section~\ref{sec:pillars}).
+
+\item \textbf{Mathematical discrepancies, formalized counterexamples, and minimal repairs.}
+Formalization uncovered four substantive discrepancies in the core WZ1/WZ2 proof graph together with quantifier, sign, and uniformity issues in several supporting papers (Section~\ref{sec:discrepancies}). Most notably, we construct two \emph{machine-checked counterexamples in Lean~4} refuting literal readings of WZ2 Proposition~7.1---both for unbounded slope offsets $f(0)$ and, even with $f(z)=z$ fixed, for ordinary unit-length coarse tubes when fine segments shift longitudinally along their supporting lines---and show how length-$32$ dilated coarse capsules, affine shear-rescaling, and quantitative source-scale control close the contradiction with zero extra hypotheses on Theorem~5.2.
+
+\item \textbf{A dual-layer audited proof atlas.}
+At a scale of $43{,}861$ transitive project declarations across over $5{,}000$ Lean files, a monolithic formal proof risks becoming opaque to mathematicians. We pair a $102$-node, $237$-edge expert mathematical roadmap directly with Lean's compiler-extracted kernel dependency graph (Section~\ref{sec:audit}).
+
+\item \textbf{Verified downstream integration closing the 3D Kakeya conjecture.}
+Via a redesigned node-based uniform-hierarchy contract, we bridge our sticky theorem into Numina's formalization of the general WZ3 reduction, producing a kernel-verified proof of \leanlink{Comparator/Solution.lean}{10}{wang_zahl_kakeya_dimH} ($\dimH K = 3$ for every Kakeya set $K \subset \R^3$) stated purely in Mathlib primitives (Section~\ref{sec:integration}).
+\end{enumerate}
+
+\subsection{Reading guide, manuscript versions, and source links}
+
+This paper is written for working mathematicians and assumes no prior familiarity with Lean~4. Throughout the article, Lean declaration names rendered in monospace are clickable links pointing directly to the corresponding line of the fixed repository commit \texttt{7e86eba} at \url{\ghrepo}. Brief inline Lean excerpts appear only beneath the mathematical statements they formalize, mirroring the mathematical display style and omitting tactic bodies (\texttt{:= by ...}) except at the two-line top-level contradiction.
+
+We cite the publicly available arXiv manuscripts recorded in the blueprint correspondence chapter: WZ1~(\texttt{2210.09581v2}, Oct.~2025), WZ2~(\texttt{2401.12337v2}, Apr.~2025), OSW25~(\texttt{2511.21656v1}, Nov.~2025), OS~(\texttt{2106.03338v3}, Sept.~2023), OSW~(\texttt{2209.00348v1}, Sept.~2022), PYZ~(\texttt{2207.02259v3}, Oct.~2024), and CV~(\texttt{1205.6371v1}, May~2012), noting numbering differences against published journal versions where relevant. We work in $\R^3$ unless stated otherwise. Lebesgue measure is written $|\cdot|$, the least number of radius-$r$ balls covering a set $A$ is denoted $\cE_r(A)$, and $N_r(A)$ denotes its $r$-neighbourhood. We write $A \lesssim B$ when the implicit constant is independent of the fine scale $\delta$.
+
+%======================================================================
+\section{The Main Formal Statement and Trustworthiness Audit}
+\label{sec:statement}
+%======================================================================
+
+In any large-scale formalization, verifying that the final theorem compiles without \texttt{sorry} is only half the task: a mathematician must also be able to check that the definitions entering the final statement faithfully capture the intended mathematics without degenerate loopholes or hidden assumptions. We therefore unpack every primitive appearing in our top-level endpoint.
+
+\subsection{Geometric primitives and the all-scale Convex Wolff condition}
+
+\begin{definition}[Tubes and essential distinctness; WZ2, Section~2.1]
+A \emph{$\delta$-tube} $T \subset \R^3$ is the closed $\delta$-neighbourhood of a unit line segment. For $a > 0$, the dilation $a \cdot T$ scales $T$ by factor $a$ about the midpoint of its axis. A finite indexed family $\T$ of $\delta$-tubes is \emph{essentially distinct} if for every pair of distinct indices $i \ne j$, $T_i \not\subset 2 \cdot T_j$ and $T_j \not\subset 2 \cdot T_i$.
+\end{definition}
+
+\begin{definition}[Shadings and aggregate density; WZ2, Definition~2.1]
+A \emph{shading} $Y$ of a finite indexed tube family $\T$ assigns to each $T \in \T$ a measurable subset $Y(T) \subset T$. Its union, total mass, and pointwise shaded fibre are
+\[
+  E_Y := \bigcup_{T \in \T} Y(T), \qquad
+  \mass(Y) := \sum_{T \in \T} |Y(T)|, \qquad
+  \T_Y(p) := \{T \in \T : p \in Y(T)\}.
+\]
+For $\lambda > 0$, the shading $Y$ is \emph{$\lambda$-dense} (in aggregate) if $\mass(Y) \ge \lambda \sum_{T \in \T} |T|$. By contrast, it is \emph{uniformly $\lambda$-dense} if $|Y(T)| \ge \lambda |T|$ for every $T \in \T$.
+\end{definition}
+
+\begin{definition}[Convex Wolff Axioms and unit rescaling; WZ2, Definitions~2.5 and~2.8]
+Let $\cS$ be a finite indexed family of subsets of $\R^3$ and $1 \le C < \infty$. We say that $\cS$ satisfies the \emph{Convex Wolff Axioms} (CWA) with error $C$ if for every convex set $W \subset \R^3$,
+\[
+  \#\{S \in \cS : S \subset W\} \le C |W| \, \#\cS.
+\]
+Given a convex body $U \subset \R^3$, let $U^* = c + A(\overline{B(0,1)})$ be an outer (minimum-volume circumscribed) John ellipsoid of $U$, where $A \in \mathrm{GL}_3(\R)$ and $c \in \R^3$ (\leanlink{MyLeanRepo/Kakeya/Geometry/JohnEllipsoid/Basic.lean}{25}{JohnEllipsoid.IsOuterJohnEllipsoid}). The \emph{unit rescaling} relative to $U$ is the affine equivalence $\phi_U(x) := A^{-1}(x - c)$, which maps $U^*$ onto $\overline{B(0,1)}$. The unit rescaling of a subfamily $\cS' \subset U$ is the indexed family $\{\phi_U(S) : S \in \cS'\}$.
+\end{definition}
+
+\begin{definition}[Uniform partitioning covers and CWA at every scale; WZ2, Definitions~2.10 and~2.12]
+For families $\mathcal{A}, \mathcal{B}$, write $\mathcal{B}[A] := \{B \in \mathcal{B} : B \subset A\}$ for the full containment fibre of $A$. A family $\T_\rho$ of $\rho$-tubes is a \emph{$C$-uniform partitioning cover} of $\T$ if:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item every $T \in \T$ belongs to $\T[T_\rho]$ for some $T_\rho \in \T_\rho$;
+\item for distinct $T_\rho, T_\rho' \in \T_\rho$, the dilated fibres $\T[2 \cdot T_\rho]$ and $\T[2 \cdot T_\rho']$ are disjoint;
+\item $\#\T[T_\rho] \le C\,\#\T[T_\rho']$ for all $T_\rho, T_\rho' \in \T_\rho$.
+\end{enumerate}
+A family $\T$ of $\delta$-tubes satisfies the \emph{Convex Wolff Axioms at every scale} (formalized as \leanlink{MyLeanRepo/Kakeya/Assouad/PropStickyDefinition2_12.lean}{703}{WZ2PaperPureCWAAtNearbyScales}) with error $C \in [1,\infty)$ if $\T$ is essentially distinct and, for every requested scale $\rho_0 \in [\delta, 1]$, there exist a selected scale $\rho \in [\rho_0, C\rho_0)$ and a $C$-uniform partitioning cover $\T_\rho$ of $\T$ such that for each $T_\rho \in \T_\rho$, the unit rescaling $\phi_{T_\rho}(\T[T_\rho])$ satisfies CWA with error $C$.
+\end{definition}
+
+\subsection{The public Lean endpoint and faithfulness audit}
+
+\begin{theorem}[Sticky Kakeya volume estimate; WZ2, Theorem~5.2]
+\label{thm:wz2-52}
+For every $\eps > 0$, there exist $\eta > 0$ and $0 < \delta_0 \le 1$ such that for all $0 < \delta \le \delta_0$, every nonempty finite family $\T$ of $\delta$-tubes in $\R^3$ satisfying the Convex Wolff Axioms at every scale with error $\delta^{-\eta}$, and every $\delta^\eta$-dense shading $Y$ of $\T$,
+\[
+  |E_Y| \ge \delta^\eps.
+\]
+\end{theorem}
+
+In Lean~4, Theorem~\ref{thm:wz2-52} is stated as \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Core.lean}{24}{PureWZ2Theorem5_2Statement} and proved unconditionally by \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Theorem5_2Unconditional.lean}{46}{PureWZ2Theorem5_2Unconditional}:
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def PureWZ2Theorem5_2Statement : Prop :=
+  ∀ epsilon : ℝ, 0 < epsilon →
+    ∃ eta delta₀ : ℝ,
+      0 < eta ∧ 0 < delta₀ ∧ delta₀ ≤ 1 ∧
+      ∀ delta : ℝ, 0 < delta → delta ≤ delta₀ →
+        ∀ family : Kakeya.Streamlined.TubeFamily delta,
+          family.Nonempty →
+          WZ2PaperPureCWAAtNearbyScales family
+            (Kakeya.realRpowENN delta (-eta)) →
+          ∀ shading : Kakeya.Streamlined.TubeShading family,
+            shading.IsLambdaDense
+              (Kakeya.realRpowENN delta eta) →
+            Kakeya.realRpowENN delta epsilon ≤
+              volume shading.union
+
+theorem PureWZ2Theorem5_2Unconditional :
+    PureWZ2Theorem5_2Statement := by
+  by_contra h
+  obtain ⟨sigma, ⟨critical⟩⟩ :=
+    pure_wz2_node02_critical_extraction pure_wz2_node01_subunit_package h
+  exact pure_wz2_no_critical_package critical
+\end{lstlisting}
+\end{minipage}
+
+Five subtleties in this formal statement deserve explicit verification:
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Explicit nonemptiness.} An empty family vacuously satisfies all-scale CWA and aggregate $\delta^\eta$-density while having $|E_Y| = 0 < \delta^\eps$; hence \leanid{family.Nonempty} is stated explicitly.
+\item \textbf{Aggregate, not uniform, density.} \leanid{shading.IsLambdaDense} encodes aggregate density $\mass(Y) \ge \lambda \sum_{T \in \T} |T|$, matching WZ2 Definition~2.1. Passing to a uniformly dense subshading is proved internally rather than pushed into the hypotheses.
+\item \textbf{No support-ball assumption.} The public endpoint does not require $\bigcup \T \subset B(0,1)$. Localization to a bounded ball and passage to a bounded vertical line chart are proved inside the development before entering Section~6.
+\item \textbf{Literal geometric fibres and exact John ellipsoids.} Inside \leanlink{MyLeanRepo/Kakeya/Assouad/PropStickyDefinition2_12.lean}{703}{WZ2PaperPureCWAAtNearbyScales}, fibres are complete geometric containment fibres $\T[T_\rho]$ (rather than an externally assigned parent map), so uniqueness of the parent follows from containment and doubled-fibre disjointness. Unit rescaling uses an actual circumscribed outer John ellipsoid rather than an ad-hoc axial scaling; bridging lemmas inside the proof compare outer John ellipsoids with explicit axial maps.
+\item \textbf{Requested vs.\ selected scale range.} Only the requested scale $\rho_0 \in [\delta, 1]$ is bounded above by~$1$; the selected scale $\rho \in [\rho_0, C\rho_0)$ may exceed~$1$ near the top scale. The half-open interval $[\rho_0, C\rho_0)$ is nonempty because $C = \delta^{-\eta} > 1$ whenever $0 < \delta < 1$ and $\eta > 0$.
+\end{itemize}
+
+\paragraph{Axiom and TCB audit.}
+The automated audit script (\fpath{blueprint/scripts/check.py}\texttt{\small\ {-}{-}lean}) checks the compiled Lean environment for all $299$ audited blueprint declarations in \fpath{lean-declarations.json} ($185$ theorems, $91$ definitions, $23$ inductives) and the full transitive closure of \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Theorem5_2Unconditional.lean}{46}{PureWZ2Theorem5_2Unconditional}. Every declaration depends strictly on Lean's three standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}; \texttt{sorryAx} and custom mathematical axioms are rejected.
+
+%======================================================================
+\section{Proof Architecture and Key Mathematical Engines}
+\label{sec:architecture}
+%======================================================================
+
+\subsection{The contradiction loop and Core Proof DAG}
+
+The proof of Theorem~\ref{thm:wz2-52} proceeds by contradiction, pitting a \emph{structural left branch} (producing $C^2$ nonsingular global grains with a \emph{small} twisted projection) against a \emph{projection right branch} (using cinematic maximal bounds and finite scale iteration to force a \emph{large} twisted projection). Figure~\ref{fig:core-dag} displays the global dependency graph together with the six internalized harmonic-analysis pillars.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=8mm and 11mm,
+  every node/.style={font=\sffamily\footnotesize, align=center},
+  leftnode/.style={rectangle, rounded corners=3pt, draw=leftbd, fill=leftbg, thick, minimum width=36mm, minimum height=9mm, inner sep=4pt},
+  rightnode/.style={rectangle, rounded corners=3pt, draw=rightbd, fill=rightbg, thick, minimum width=36mm, minimum height=9mm, inner sep=4pt},
+  extnode/.style={rectangle, rounded corners=3pt, draw=extbd, fill=extbg, dashed, thick, minimum width=31mm, minimum height=8mm, inner sep=3.5pt},
+  rootnode/.style={rectangle, rounded corners=4pt, draw=rootbd, fill=rootbg, very thick, minimum width=46mm, minimum height=10mm, inner sep=5pt},
+  edge/.style={-{Stealth[length=2.4mm]}, thick, color=slate},
+  extedge/.style={-{Stealth[length=2.2mm]}, dashed, thick, color=extbd}
+]
+
+\node[rootnode] (thm52) {\textbf{WZ2 Theorem 5.2} (\texttt{W2T5\_2})\\$|E_Y| \ge \delta^\eps$ under all-scale CWA};
+\node[rootnode, below=7mm of thm52] (contra) {\textbf{WZ2 \S6.5 Contradiction} (\texttt{W2Zero})\\$\sigma_{\mathrm{CW}} = 0$: $\delta^{\sigma/4} \le |\pi_{\tilde f}(C)| \lesssim \delta^{3\sigma/4}$};
+
+\node[leftnode, below left=9mm and 10mm of contra] (lem67) {\textbf{WZ2 Lemma 6.7} (\texttt{W2L6\_7})\\Small twisted image $\lesssim \delta^{\sigma-\eps}$\\+ shear $A_s$ to $\tilde f(0)=0$};
+\node[leftnode, below=7.5mm of lem67] (prop65) {\textbf{WZ2 Prop.~6.5 \& Lem.~6.6}\\Nonsingular $C^2$ slope ($1\le |f'|\le 2$)\\via convex slab count};
+\node[leftnode, below=7.5mm of prop65] (prop64) {\textbf{WZ2 Prop.~6.4} (\texttt{W2P6\_4})\\Global grains with $C^2$ slope\\(trapezoid trees + smoothing)};
+\node[leftnode, below=7.5mm of prop64] (prop63) {\textbf{WZ2 Prop.~6.3} (\texttt{W2P6\_3})\\Planiness, Lipschitz plane map,\\local \& global grains + ADset};
+\node[leftnode, below=7.5mm of prop63] (prop62) {\textbf{WZ2 Prop.~6.2} (\texttt{W2P6\_2})\\Balanced extremal coarse/fine\\families \& multiplicity bounds};
+\node[leftnode, below=7.5mm of prop62] (sigma) {\textbf{WZ2 \S6.2 Deficit $\sigma_{\mathrm{CW}}$}\\Assumed $>0$; extremal family\\extraction ($0<\sigma_{\mathrm{CW}}\le\frac{1}{2}$)};
+
+\node[rightnode, below right=9mm and 10mm of contra] (prop68) {\textbf{WZ2 Prop.~6.8} (\texttt{W2P6\_8})\\Large twisted image $\ge \delta^{\sigma/4}$\\under CWA ($\Rightarrow 32\cdot T_r$ tests)};
+\node[rightnode, below=7.5mm of prop68] (prop71) {\textbf{WZ2 Prop.~7.1} (\texttt{W2P7\_1})\\Twisted-image lower bound\\(length-$32$ coarse tubes, $f(0)=0$)};
+\node[rightnode, below=7.5mm of prop71] (iter) {\textbf{Finite Scale Iteration}\\Uniform coarsening + telescoping\\($N \ge \log\theta/\log(1-\theta)$)};
+\node[rightnode, below=7.5mm of iter] (lem712) {\textbf{WZ2 Lemma 7.12} (\texttt{W2L7\_12})\\One-step area comparison:\\slicing, jet clustering, H\"older};
+\node[rightnode, below=7.5mm of lem712] (ktrep) {\textbf{WZ2 Lemmas 7.6--7.11}\\Frostman $\to$ Katz--Tao extraction,\\uniformization \& replication};
+
+\node[extnode, left=10mm of sigma] (wolff) {\textbf{Wolff (1995)}\\Hairbrush bound\\$\sigma_{\mathrm{CW}} \le 1/2 < 1$};
+\node[extnode, left=10mm of prop63] (cv) {\textbf{CV (2013)}\\Endpoint 3D multilinear\\Kakeya (via Borsuk--Ulam)};
+\node[extnode, left=10mm of prop64] (wz1s8) {\textbf{WZ1 \S8 / OSW / OS / OSW25}\\Radial bootstrap, Furstenberg,\\discretized ring theorem};
+
+\node[extnode, right=10mm of lem712] (pyz) {\textbf{PYZ (2024)}\\Cinematic $L^{3/2}$ maximal\\estimate (fixed $C^2$ bound $M$)};
+\node[extnode, right=10mm of ktrep] (entropy) {\textbf{Entropy \& Uniformity}\\F\"assler--Orponen, OS\\uniformization, SW scales};
+
+\draw[edge] (contra) -- (thm52);
+\draw[edge] (lem67) -- (contra);
+\draw[edge] (prop68) -- (contra);
+
+\draw[edge] (sigma) -- (prop62);
+\draw[edge] (prop62) -- (prop63);
+\draw[edge] (prop63) -- (prop64);
+\draw[edge] (prop64) -- (prop65);
+\draw[edge] (prop65) -- (lem67);
+
+\draw[edge] (ktrep) -- (lem712);
+\draw[edge] (lem712) -- (iter);
+\draw[edge] (iter) -- (prop71);
+\draw[edge] (prop71) -- (prop68);
+
+\draw[edge, dash dot, color=rightbd] (lem67.east) -- node[above, font=\sffamily\scriptsize, color=rightbd]{normalized terminal} (prop68.west);
+
+\draw[extedge] (wolff) -- (sigma);
+\draw[extedge] (cv) -- (prop63);
+\draw[extedge] (wz1s8) -- (prop64);
+\draw[extedge] (pyz) -- (lem712);
+\draw[extedge] (entropy) -- (ktrep);
+
+\end{tikzpicture}}
+\caption{High-level architecture of the formalized proof of WZ2 Theorem~5.2. Solid arrows trace the contradiction route through the structural left branch (blue) and the twisted-projection right branch (purple); dashed red boxes indicate the six harmonic-analysis pillars internalized in Lean.}
+\label{fig:core-dag}
+\end{figure}
+
+Rather than merely listing declarations, the next three subsections unpack the three analytical engines that make the proof tick---and explain where formalizing them forced sharper mathematical interfaces than the informal manuscripts display.
+
+\subsection{Balanced multiscale extremality and the WZ1-to-WZ2 transfer}
+\label{sec:prop62}
+
+Call an exponent $s \ge 0$ \emph{admissible} if, for every $\eta > 0$ and $\delta_0 > 0$, there exists a nonempty all-scale-CWA configuration $(\T, Y)_\delta$ at some $0 < \delta \le \min(\delta_0, 1)$ with CWA error $\delta^{-\eta}$, shading density $\delta^\eta$, and $|E_Y| \le \delta^s$. If Theorem~\ref{thm:wz2-52} fails, the supremum $\sigma = \sigma_{\mathrm{CW}}$ of admissible exponents is strictly positive. Wolff's hairbrush bound (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Core.lean}{66}{PureWZ2WolffVolumeFloor}) gives $|E_Y| \ge \delta^{1/2 + \eps}$ at small scales, placing $0 < \sigma \le \frac{1}{2} < 1$. Negating admissibility at $\sigma + a$ supplies a \emph{uniform lower envelope}: for every $a > 0$, all sufficiently small admissible configurations obey $|E_Y| \ge \delta^{\sigma + a}$, while approximating $\sigma$ from below yields $\eps$-extremal configurations obeying $|E_Y| \le \delta^{\sigma - \eps}$ at arbitrarily small scales (\leanlink{MyLeanRepo/Kakeya/Assouad/Targets/PureWZ2Node02CriticalExtraction.lean}{19}{pure_wz2_node02_critical_extraction}).
+
+\paragraph{Multiplicity scaling without direction separation.}
+In WZ1, direction separation bounds $\#\T \lesssim \delta^{-2}$, so $\delta^2 \#\T \approx 1$. In WZ2, because the line manifold in $\R^3$ is $4$-dimensional, all-scale CWA enforces a \emph{lower} bound $\#\T \gtrsim C^{-1}\delta^{-2}$ (testing $W = T$ in CWA), but \emph{no upper bound} comparable to $\delta^{-2}$. Comparing the aggregate shading mass $\mass(Y) \ge \delta^\eta \sum_T |T| \gtrsim \delta^{2+\eta} \#\T$ against an extremal union $|E_Y| \le \delta^{\sigma - \eta}$ therefore yields average multiplicity of order $\delta^{2-\sigma}\#\T$ (rather than $\delta^{-\sigma}$). Every multiplicity inequality across the WZ1-to-WZ2 transfer must carry $\#\T$ explicitly until matching factors cancel.
+
+\begin{definition}[Balanced shaded covers; WZ2, Section~6.2]
+A shaded cover $(\widetilde{\T}, \widetilde{Y})_\rho$ of $(\T, Y)_\delta$ covers every fine tube and satisfies $Y(T) \subset \widetilde{Y}(\widetilde{T})$ whenever $\widetilde{T}$ covers $T$. It is \emph{balanced} (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/PropSticky.lean}{76}{PureWZ2BalancedCoverData}) if $E_{\widetilde{Y}}$ is a union of retained $\rho$-cubes and there exists a single constant $m > 0$ such that
+\[
+  |E_Y \cap Q| = m
+\]
+for every retained coarse $\rho$-cube $Q$.
+\end{definition}
+
+\begin{proposition}[Multiscale extremality; WZ2, Proposition~6.2]
+\label{prop:wz2-62}
+Fix $\eps > 0$. For sufficiently small $\eta > 0$ and then sufficiently small $\delta > 0$, let $(\T, Y)_\delta$ be $\eta$-extremal and let $\delta^{1-\eps} \le \rho \le \delta^\eps$. After passing to a refinement $(\T', Y')$, there exists a balanced shaded cover $(\widetilde{\T}, \widetilde{Y})_\rho$ such that both the coarse configuration and every unit-rescaled fine fibre $\phi_{\widetilde{T}}(\T'[\widetilde{T}])$ are $\eps$-extremal, and for all $p \in \R^3$,
+\[
+  \#\widetilde{\T}_{\widetilde{Y}}(p) \le \rho^{2-\sigma-\eps}\#\widetilde{\T},
+  \qquad
+  \#\T'_{Y'}[\widetilde{T}](p) \le (\delta/\rho)^{2-\sigma-\eps}\#\T'[\widetilde{T}]
+  \quad (\widetilde{T} \in \widetilde{\T}).
+\]
+\end{proposition}
+
+\paragraph{Why formalizing Proposition~6.2 required tighter interfaces.}
+Two subtleties became unmistakable when proving \leanlink{MyLeanRepo/Kakeya/Assouad/Targets/PureWZ2Node03PropSticky.lean}{17}{pure_wz2_node03_prop_sticky}:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item \emph{Spatial balance versus fibre cardinality.} Spatial balance requires equal \emph{fine-union volume} $|E_Y \cap Q| = m$ in each retained coarse cube, which is strictly stronger than comparable fibre cardinalities $\#\T'[\widetilde{T}]$ or pointwise shading compatibility $Y(T) \subset \widetilde{Y}(\widetilde{T})$. (An earlier staging record in the repository captured only pointwise compatibility; the closed proof uses \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/PropSticky.lean}{76}{PureWZ2BalancedCoverData} carrying the exact common finite mass $m$.)
+\item \emph{Refinement costs in CWA.} Restricting a family $\cS$ satisfying CWA($C$) to a subset $\cS'$ retaining a fraction $\kappa$ of indices worsens the CWA error to $C/\kappa$. Crucially, retaining a large fraction of \emph{global shading mass} does not guarantee uniform index retention inside every containment fibre $\T[\widetilde{T}]$. Consequently, WZ2 Lemma~2.13 is not invoked as an abstract black box after arbitrary deletions; instead, Proposition~6.2 rebuilds and rebalances the coarse cover and its unit-rescaled fibres jointly.
+\end{enumerate}
+
+Table~\ref{tab:crosswalk} summarizes the full WZ1-to-WZ2 crosswalk realized across the structural and projection branches.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{WZ1 interface} & \textbf{WZ2 interface} & \textbf{Key mathematical modification in the transfer} \\
+\midrule
+Def.~3.1 (Admissibility) & \S6.2 / Def.~6.1 & New deficit $\sigma_{\mathrm{CW}}$; normalized shading density; no $\#\T \lesssim \delta^{-2}$ cardinality ceiling. \\
+Def.~3.2 (Rescaling) & Def.~2.8 / \S6.1 & Exact circumscribed John ellipsoid normalization plus compatible shaded re-cubulation. \\
+Prop.~3.2 & Prop.~6.2 / Lem.~2.13 & Rebuild all-scale CWA covers; retain explicit $\#\T$ factors in coarse and fine multiplicities. \\
+Prop.~4.1 & Prop.~6.3 & Propagate planiness, Lipschitz plane map on $E_Y$, and upper AD grain counts through CWA. \\
+Prop.~5.1 & Prop.~6.4 & Expanded $C^2$ trapezoid-tree construction including WZ1 \S8 projection dichotomy branch. \\
+Lem.~6.3 & Lem.~6.6 & Retain Steps~1--3; replace directional count in Step~4 by convex prism count with normalized slab mass. \\
+Prop.~6.1 & Prop.~6.5 (1$''$) & Comparable nonsingular slope slab and anisotropic rescaling transporting covector normals $A^{-\mathsf{T}}V$. \\
+Cor.~6.5 & Lem.~6.7 & Small twisted area $|\pi_f(E_Y)| \lesssim \delta^{\sigma-\eps}$ suffices; WZ1 large-norm branch omitted; add shear $A_s$. \\
+Prop.~7.1 & Prop.~6.8 via Prop.~7.1 & Frostman-to-Katz--Tao extraction, cluster replication, finite scale iteration, length-$32$ coarse tests. \\
+Thm.~7.2 / Lem.~7.3 & Thm.~7.13 / Lem.~7.12 & Cinematic $L^{3/2}$ maximal bound with pre-fixed $C^2$ norm bound $M$ and twisted-line cinematicity. \\
+\bottomrule
+\end{tabularx}
+\caption{Crosswalk of the WZ1-to-WZ2 structural transfer formalized for WZ2 Theorem~5.2.}
+\label{tab:crosswalk}
+\end{table}
+
+\subsection{From planiness to \texorpdfstring{$C^2$}{C2} global grains}
+\label{sec:prop64}
+
+Given Proposition~\ref{prop:wz2-62}, the left branch builds increasingly rigid geometric structure on $E_Y$:
+
+\begin{enumerate}[label=\textbf{Step~\arabic*.},leftmargin=3.5em]
+\item \textbf{Weak planiness and Lipschitz grains (Proposition~6.3).}
+At a typical shaded point $p \in E_Y$, the three-dimensional endpoint multilinear Kakeya estimate (Section~\ref{sec:cv}) bounds $\int_{\R^3}(\sum \one_{Y(T_j)} |\det(e_1,e_2,e_3)|)^{1/2}$ by $(\delta^2\#\T)^{3/2}$. Comparing this against the extremal multiplicity $\delta^{2-\sigma}\#\T$ forces the tubes through $p$ to cluster near a plane with normal $V(p) \in S^2$. Comparing planes across scales via Proposition~\ref{prop:wz2-62} upgrades $V : E_Y \to S^2$ to a $1$-Lipschitz map and produces both \emph{local grains} (in balls $B(p, \sqrt{\rho})$, the projection along $V(p)$ has measure $\lesssim \rho^{(1+\sigma)/2 - \eta}$) and \emph{global grains} on horizontal slices: for a $1$-Lipschitz slope function $f : [-1,1] \to \R$, each projected slice $(E_Y \cap \{z = z_0\}) \cdot (1, f(z_0), 0)$ is an upper $(\delta, 1-\sigma, \delta^{-\eps})_1$-ADset (meaning $\cE_r(A \cap I) \le \delta^{-\eps}(|I|/r)^{1-\sigma}$ for every interval $I$ and $r \ge \delta$, with no lower Ahlfors--David regularity assumed so the property passes freely to subsets).
+
+\item \textbf{The AD exponent gap and local affine approximation (WZ1 Lemmas~5.3--5.5).}
+Why must the Lipschitz slope $f$ actually be $C^2$? On a height interval $I = [z_*, z_* + \sqrt{\rho}]$, local and global grains constrain the same shaded set $E_Y$. Encoding local and global normal directions as planar sets $F, G \subset [0,1]^2$ yields a dense tripartite incidence graph $H \subset F \times G \times G$ to which the projection dichotomy (WZ1 Theorem~5.2, proved in Section~\ref{sec:radial}) applies. Its \emph{expansion alternative} asserts that for some $\rho' \ge \rho$ and interval $J$ with $R := |J|/\rho' \gg 1$, the dot-difference set $A$ obeys $\cE_{\rho'}(A \cap J) \ge R^{1-\eps}$. Yet the global AD bound gives $\cE_{\rho'}(A \cap J) \le C R^{1-\sigma}$; dividing yields
+\[
+  R^{\sigma - \eps} \le C,
+\]
+which is impossible once $\eps < \sigma$ and $R > C^{1/(\sigma - \eps)}$. Thus the \emph{concentration alternative} must hold, forcing the graph of $f$ to stay within $\rho$ of an affine function $L$ on a large subset of heights in $I$.
+
+\item \textbf{Nested trapezoid trees and $C^2$ smoothing (Proposition~6.4).}
+Applying local affine approximation along a finite geometric hierarchy $\rho_j = \delta^{j/N}$ on \emph{one common retained refinement} of the shading produces compatible $2$-Lipschitz piecewise-affine functions $L_1, \dots, L_N$ satisfying $|f(z) - L_j(z)| \le \rho_j$ on intervals of length $\sqrt{\rho_j}$. Their graphs sit inside nested, horizontally separated vertical trapezoids. Smoothing the successive affine increments via disjointly supported smooth cutoffs and summing the derivative bounds produces a function $f \in C^2([-1,1])$ with $\|f\|_{C^2} \le 1$ that agrees with the original slope to within $O(\delta)$ on every retained height (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/C2/Node05V4RichFinalAssembly.lean}{107}{pure_wz2_node05_c2_grains}).
+\end{enumerate}
+
+A subsequent convex slab-counting argument (Lemma~6.6, analyzed in Section~\ref{sec:lemma66}) prevents $f'$ from staying near zero on a popular slab, and anisotropic rescaling yields a nonsingular slope ($1 \le |f'| \le 2$, $|f''| \le 1/100$; Proposition~6.5) whose global grains force the twisted projection $\pi_f(x,y,z) := (x + f(z)y,\, z)$ to satisfy $|\pi_f(E_Y)| \lesssim \delta^{\sigma-\eps}$ (Lemma~6.7).
+
+\subsection{The twisted projection lower bound: slicing, replication, and three scales}
+\label{sec:lemma712}
+
+To contradict $|\pi_f(E_Y)| \lesssim \delta^{\sigma-\eps}$, the right branch must prove $|\pi_f(E_Y)| \ge \delta^{\sigma/4}$ (Propositions~7.1 and~6.8). The analytical heart is the one-step fine-to-coarse area comparison (WZ2 Lemma~7.12, formalized in \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/ProjectionOneStep.lean}{92}{pure_wz2_lemma7_12_parameter_frostman}): under parameter-space Frostman nonconcentration and a nonsingular slope with $f(0) = 0$, there exist a coarse scale $\rho \in (\delta^{1-\eps^2}, 1)$ and a $\delta^{4\eta}$-dense subshading $Z \subset Y$ such that
+\[
+  |\pi_f(E_Z)| \ge (\delta/\rho)^\eps\, |N_\rho(\pi_f(E_Z))|.
+\]
+
+The proof combines four clean geometric steps, each exposing an interface subtlety that formalization had to make explicit:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item \textbf{Freezing the $c$-parameter via an area-preserving shear.}
+Write each line in the vertical chart as $\ell_{a,b,c,d}(t) = (a + ct,\, b + dt,\, t)$. Selecting a rich $\delta$-slab $|c - c_0| \le \delta$ (a finite slab selection rather than an exact fibre of a net) and applying the determinant-$1$ target shear $(u, t) \mapsto (u - c_0 t,\, t)$ maps $\pi_f(\ell_{a,b,c,d})$ to within horizontal distance $\delta$ of the three-parameter curve
+\[
+  g_{a,b,d}(t) = a + b f(t) + d t f(t).
+\]
+Because $1 \le |f'| \le 2$ and $|f''| \le 1/100$, the family $\{g_{a,b,d}\}$ is cinematic in $C^2([-1,1])$.
+
+\item \textbf{Three-scale parameter extraction and non-saturated replication.}
+Uniformizing the remaining $(a,b,d)$-parameters selects a local parameter cube of side $q$ with rescaled mesh $h := \delta/q$ (while the coarse target neighbourhood remains at scale $r = q$, \emph{not} $h$). Applying weighted-cardinality Frostman-to-Katz--Tao extraction (\leanlink{MyLeanRepo/Kakeya/Assouad/TwistedProjectionScale/FrostmanToKatzTaoWeightedCard.lean}{97}{frostman_to_katz_tao_weighted_card}) at scale $h$ loses a Frostman constant and a logarithm, so the extracted Katz--Tao set $A_0$ is not cardinality-saturated. Replicating $A_0$ across $\asymp q^{-1}$ disjoint copies (\leanlink{MyLeanRepo/Kakeya/Assouad/Targets/ParameterBlockAmplification.lean}{13}{parameter_block_amplification}) preserves this explicit density deficit via the exact identity
+\[
+  \#A^* = \#\{\text{copies}\}\cdot \#A_0 \gtrsim q^{-1}(q/\delta)^s = \delta^{-1} h^{1-s}
+  \qquad (h = \delta/q).
+\]
+Retaining the factor $h^{1-s}$ (rather than silently writing $\#A^* \gtrsim \delta^{-1}$) is mandatory for the cinematic mass comparison below.
+
+\item \textbf{Cinematic $L^{3/2}$ estimate and H\"older's inequality.}
+Writing $H := \sum_{g \in G} \one_{N_{\lambda\delta}(\operatorname{graph} g)}$ over the replicated curves and $M_{\mathrm{proj}} := \sum_{g \in G} |E_g|$ for planar projected mass on $Z := \bigcup_{g \in G} E_g$, H\"older's inequality paired with Pramanik--Yang--Zahl's $L^{3/2}$ cinematic bound (\leanlink{MyLeanRepo/Kakeya/Cinematic/Section5/UniformC2ConcreteAssembly.lean}{152}{wz2_uniformC2_input}) gives
+\[
+  M_{\mathrm{proj}} \le \int_Z H \le |Z|^{1/3} \|H\|_{3/2} \le |Z|^{1/3} \delta^{-a},
+  \qquad \text{hence}\quad |Z| \ge \delta^{3a} M_{\mathrm{proj}}^3.
+\]
+Translating $(a,b,d)$ by $(a_0,b_0,d_0)$ shifts each horizontal slice of the image by $a_0 + b_0 f(t) + d_0 t f(t)$, preserving area; subadditivity over the replicas then bounds the local block area from below, and target uniformity transfers this to the whole retained image.
+
+\item \textbf{Three-scale loss conversion and finite telescoping.}
+Because $q > \delta^{1-\theta}$ implies $\delta \le h < \delta^\theta$, any $\delta$-power loss translates to an $h$-power loss via $\delta^{-a} \le h^{-a/\theta}$; the formal budget therefore reserves $a \le \theta b$ before calling the rescaled-$h$ cinematic estimate. Finally, iterating the one-step comparison with $r_{j+1} > r_j^{1-\theta}$ reduces the exponent of $\delta$ at step~$j$ to at most $(1-\theta)^j$. A clean finite step count $N \ge \log\theta / \log(1-\theta)$ reaches $r_N \ge \delta^\theta$, where the $r_N$-neighbourhood of a nonempty image contains a disk of area $\pi r_N^2$, closing the lower bound without requiring WZ2's printed $N \le \eps^{-2}$ bound.
+\end{enumerate}
+
+%======================================================================
+\section{Mathematical Discrepancies, Formalized Counterexamples, and Corrections}
+\label{sec:discrepancies}
+%======================================================================
+
+In harmonic analysis and incidence geometry, many adjustments are properly regarded as mathematically equivalent: changing dimensional constants, passing to a dyadic subshading with $\delta^\eps$ loss, restricting to a vertical direction chart, or carrying provenance witnesses through refinements. Setting aside all such routine normalizations, our formalization uncovered \textbf{four substantive mathematical discrepancies} in the core WZ1/WZ2 proof graph---two of which admit machine-checked counterexamples in Lean~4---alongside sign, orientation, and uniformity corrections across both the core route and the supporting papers.
+
+\subsection{Missing cardinality normalization in WZ2 Lemma~6.6}
+\label{sec:lemma66}
+
+WZ2 Lemma~6.6 rules out the grain-slope function $f(z)$ being nearly flat on a popular horizontal slab $\R^2 \times J$ ($\delta^{1/2} \le |J| \le \delta^\eps$). As printed in WZ2, the hypothesis assumes an \emph{absolute} slab mass lower bound
+\begin{equation}
+\label{eq:lem66-printed}
+  M_J := \sum_{T \in \T} |Y(T) \cap (\R^2 \times J)| \ge \delta^\eta |J|,
+\end{equation}
+together with the covering bound $\cE_{|J|}(E_Y \cap (\R^2 \times J)) \le \delta^{-\eta} |J|^{-2+\sigma}$.
+
+\paragraph{The scaling obstruction.}
+Let $N := \#\T$, and define the \emph{relative slab density}
+\[
+  \theta_J := \frac{M_J}{|J| \sum_{T \in \T} |T|} \asymp \frac{M_J}{|J|\,\delta^2 N}.
+\]
+In the proof of Lemma~6.6 (WZ2~(6.7)--(6.8)), each $\delta$-tube meets $\R^2 \times J$ in measure at most $O(\delta^2 |J|)$. Distributing the retained slab mass across $K$ local prisms $S$ yields a tube-count lower bound
+\[
+  \#\T_S \gtrsim \delta^{O(\eta)} \frac{M_J}{K\,\delta^2 |J|} = \delta^{O(\eta)} \theta_J \frac{N}{K}.
+\]
+The final contradiction compares $\#\T_S$ against the top-level CWA bound $\#\T[P_S] \le \delta^{-\eta} |P_S|\, N$ and cancels $N$ from both sides. That cancellation requires $\theta_J \gtrsim \delta^{O(\eta)}$, i.e., a \emph{normalized} slab mass $M_J \gtrsim \delta^{O(\eta) + 2} N |J|$.
+
+In WZ1, direction separation forces $\delta^2 N \approx 1$, so absolute mass~\eqref{eq:lem66-printed} and relative density $\theta_J \gtrsim \delta^\eta$ coincide. In WZ2, however, Definition~2.12 is homogeneous in $N$ and places no ceiling on $N$: for instance, when $N \asymp \delta^{-3}$,~\eqref{eq:lem66-printed} gives only $\theta_J \gtrsim \delta^{1+\eta}$, losing a fixed power of $\delta$ that cannot be absorbed by $\delta^{O(\eta)}$. (Because Theorem~5.2 is ultimately true, the class of $\sigma > 0$ extremal configurations is logically empty; the discrepancy therefore concerns the scaling required by the internal proof mechanism of WZ2~(6.7)--(6.8) rather than constructing a genuine extremal counterexample.)
+
+\paragraph{Formal repair.}
+Our formalized theorem (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/LargeSlope/Lemma66NormalizedInterval.lean}{20}{pure_wz2_lemma66_normalized_interval}) replaces~\eqref{eq:lem66-printed} with the normalized slab mass
+\[
+  \sum_{T \in \T} |Y_J(T)| \ge \frac{\pi}{4}\,\delta^{\eta/8 + 2}\,(\#\T)\,|J|,
+\]
+paired with the pointwise multiplicity bounds $\mu_{Y_J}(p) \le (\delta/|J|)^{2-\sigma-\eta/8}\#\T$ and $\mu_{Y_J}(p) \le \delta^{2-\sigma-\eta/4096}\#\T$. In the actual Proposition~6.5 construction, the slab $J$ is chosen by pigeonholing from a $\delta^\eta$-dense global shading (whose total mass is $\ge \delta^\eta \sum_T |T| \asymp \delta^{\eta+2} N$), so it automatically satisfies the normalized mass hypothesis, while Proposition~\ref{prop:wz2-62} supplies the required multiplicity bounds.
+
+\subsection{Two formalized counterexamples to literal readings of WZ2 Proposition~7.1}
+\label{sec:prop71}
+
+WZ2 Proposition~7.1 asserts a twisted-projection lower bound $|\pi_f(E_Y)| \ge \delta^\eps$ for a family $\T$ of $\delta$-tubes in $B(0,1)$ satisfying the weaker \emph{Tube Wolff} condition
+\begin{equation}
+\label{eq:ordinary-tw}
+  \#\{T \in \T : T \subset T_r\} \le \delta^{-\eta} r^2 \, \#\T
+  \qquad (\delta \le r \le 1)
+\end{equation}
+for all radius-$r$ unit-segment tubes $T_r$, paired with a nonsingular $C^2$ slope ($1 \le |f'| \le 2$, $|f''| \le 1/100$). Formalizing the passage from Proposition~7.1 to Lemma~7.12 revealed \emph{two independent geometric obstructions}, both of which we turned into unconditional refutations in Lean~4.
+
+\subsubsection{Obstruction~1: Unbounded initial slope offset \texorpdfstring{$f(0)$}{f(0)}}
+
+The nonsingularity bounds $1 \le |f'(z)| \le 2$ and $|f''(z)| \le 1/100$ place no upper bound on $|f(0)|$. If $|f(0)|$ is allowed to grow as $\delta \to 0$, no uniform small-scale threshold $\delta_0(\eps)$ can exist.
+
+\begin{theorem}[Slope-offset counterexample]
+\label{thm:offset-cex}
+For every $\eta > 0$ and $\delta_0 > 0$, there exist $0 < \delta \le \delta_0$, a nonempty, essentially distinct family $\T$ of unit-segment $\delta$-tubes in $B(0,1)$ lying in the bounded vertical chart, full shading $Y(T) = T$, and a slope function $f(z) = s + z$ ($f' \equiv 1$, $f'' \equiv 0$) such that~\eqref{eq:ordinary-tw} holds for all $r \in [\delta, 1]$, yet $|\pi_f(E_Y)| < \delta^{1/4}$. This is formalized as \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/SlopeOffsetCounterexample.lean}{108}{exists_ordinary_tubeWolff_slope_offset_counterexample}, yielding \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/SlopeOffsetCounterexample.lean}{141}{not_pureWZ2UnrestrictedTubeWolffProjectionStatement}.
+\end{theorem}
+
+\begin{proof}[Construction]
+For $n \ge 1$, set $\delta := (4096n)^{-1}$ and $s := \delta^{-1/2}$. Let $a, c$ range over $\{i/(64n) : 0 \le i < n\}$, and take the $n^2$ unit-segment $\delta$-tubes centered at $z=0$ along the lines
+\[
+  x = a + cz, \qquad y = -\frac{a + cz}{s}.
+\]
+The grid spacing $64\delta$ guarantees centered-dilation essential distinctness and yields a two-dimensional parameter-Frostman bound with constant $150{,}994{,}944$, hence ordinary capsule Tube Wolff constant at most $25{,}600 \cdot 150{,}994{,}944 = 3{,}865{,}470{,}566{,}400$. Yet every tube axis lies in the plane $x + sy = 0$, so along every axis $x + f(z)y = x + (s+z)y = zy = O(1/s)$ while the $\delta$-thickening contributes $O(s\delta)$ in the $x + sy$ coordinate. Thus
+\[
+  |\pi_f(E_Y)| \le 12 s \delta + \frac{20}{s} = 32\sqrt{\delta}.
+\]
+Choosing $n$ large enough absorbs the fixed Tube Wolff constant into $\delta^{-\eta}$ and yields $32\sqrt{\delta} \le \delta^{3/8} < \delta^{1/4}$.
+\end{proof}
+
+\paragraph{Formal repair.}
+We impose $f(0) = 0$ explicitly in Propositions~7.1 and~6.8. Upstream in Lemma~6.7, given a nonsingular slope $f$ with offset $s := f(0)$, we apply the affine shear-rescaling
+\[
+  A_s(x, y, z) := \bigl(k(x + sy),\; ky,\; z\bigr), \qquad k := \frac{1}{4(1 + |s|)},
+\]
+which replaces $f$ by $\tilde{f}(z) := f(z) - f(0)$ ($\tilde{f}(0) = 0$) via $\pi_{\tilde{f}}(A_s(x,y,z)) = (k(x + f(z)y),\, z)$, scaling 2D projected area by $k$ and 3D volume by the Jacobian $k^2$. Crucially, this algebraic identity alone is insufficient: to keep the $k^{-2}$ loss in CWA and density constants within the preset budget $\delta^\eps$, we also need a quantitative growth bound $1 + |f(0)| \le \delta^{-a}$ ($a \ll \eps$). Our formalization propagates precisely this bound from the source-scale construction in Proposition~6.5 (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/LargeSlope/ActualTerminalSlopeBound.lean}{63}{exists_actual_terminal_slope_offset_cutoff_for_output_loss}) before choosing the final scale threshold.
+
+\subsubsection{Obstruction~2: Longitudinal shifts along supporting lines}
+
+Even after fixing $f(z) = z$ ($f(0) = 0$, $f' \equiv 1$, $f'' \equiv 0$) and restricting to a bounded vertical chart, a second obstruction arises from the geometric meaning of Tube Wolff. Lemma~7.12 operates in the $4$-dimensional parameter space $(a,b,c,d)$ of supporting lines, requiring the parameter-space Frostman bound
+\begin{equation}
+\label{eq:param-frostman}
+  \#\{T \in \T : \|p_T - p_{T_0}\|_\infty \le r\} \lesssim \delta^{-\eta} r^2 \, \#\T.
+\end{equation}
+WZ2 Remark~7.4 identifies~\eqref{eq:ordinary-tw} with~\eqref{eq:param-frostman}. However, a $\delta$-tube is the $\delta$-neighbourhood of a \emph{unit segment}, not a complete line. Tubes lying on identical or nearby supporting lines can be shifted longitudinally along those lines (for instance by $\sqrt{\delta}$). A fixed \emph{unit-length} coarse capsule $T_r$ controls transverse separation $r$ only for segments whose centers also agree to within $O(r)$, and therefore fails to force~\eqref{eq:param-frostman}.
+
+\begin{theorem}[Longitudinal counterexample]
+\label{thm:longitudinal-cex}
+For every $\eta > 0$ and $\delta_0 > 0$, there exist $0 < \delta \le \delta_0$ and a nonempty, essentially distinct family $\T$ of unit-segment $\delta$-tubes in $B(0,1)$ lying in the bounded vertical chart, with full shading $Y(T) = T$ and fixed normalized slope $f(z) = z$, such that every ordinary unit-segment $r$-tube $T_r$ ($r > 0$) obeys $\#\{T \in \T : T \subset T_r\} \le \delta^{-\eta} |T_r|\,\#\T$, yet $|\pi_f(E_Y)| < \delta^{1/4}$. This is formalized as \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/LongitudinalTubeWolffObstruction.lean}{43}{exists_normalized_ordinary_tubeWolff_longitudinal_counterexample}.
+\end{theorem}
+
+\begin{proof}[Construction]
+For $n \ge 1$, set $\delta := (4096n^2)^{-1}$, $\mu := (64n^2)^{-1} = 64\delta$, and $w := (64n)^{-1} = \sqrt{\delta}$. Index $n^5$ tubes by $0 \le i,k,l < n$ and $0 \le j < n^2$, placing unit segments centered at height $wi$ along the lines
+\[
+  x = \mu i + \mu j z, \qquad y = \mu k - \mu j + \mu l z.
+\]
+All $n^5$ tubes lie in $B(0,1)$ and are essentially distinct. If two fine capsules fit inside a common ordinary unit-length $r$-capsule $T_r$ ($r \le 1/8$), their center heights differ by at most $4r$ and each line parameter differs by at most $160r$. Hence $i$ takes at most $1 + 512rn$ values, $j$ takes at most $65536rn^2$ values, and $k,l$ each take at most $\min(n, 65536rn^2)$ values. Splitting at $rn = 1$ bounds the count inside $T_r$ by $2^{60} r^2 n^5 = 2^{60} r^2 \#\T$ (an absolute constant independent of $n$).
+
+On the other hand, under $\pi_f(x,y,z) = (x + zy,\, z)$ with $f(z) = z$, the $\mu j z$ and $-\mu j z$ terms cancel identically along every tube axis:
+\[
+  x + z y = (\mu i + \mu j z) + z(\mu k - \mu j + \mu l z) = \mu i + \mu k z + \mu l z^2.
+\]
+Since $0 \le i,k,l < n$ and $\mu n = w = \sqrt{\delta}$, the entire $n^2$-fold $j$-family collapses onto a strip of width $O(w)$, yielding $|\pi_f(E_Y)| \le 24w = 24\sqrt{\delta} < \delta^{1/4}$ for large $n$.
+\end{proof}
+
+In \fpath{LongitudinalTubeWolffObstruction.lean}, Theorem~\ref{thm:longitudinal-cex} directly establishes the negation \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/LongitudinalTubeWolffObstruction.lean}{111}{not_pureWZ2NormalizedOrdinaryTubeWolffProjectionStatement}:
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def PureWZ2NormalizedOrdinaryTubeWolffProjectionStatement : Prop :=
+  ∀ epsilon : ℝ, 0 < epsilon →
+    ∃ eta cutoff : ℝ, 0 < eta ∧ 0 < cutoff ∧
+      ∀ delta : ℝ, 0 < delta → delta ≤ cutoff →
+        ∀ F : Kakeya.Streamlined.TubeFamily delta,
+          F.Nonempty → F.IsInUnitBall → WZ2PaperOrdinaryIsEssentiallyDistinct F →
+          IsInVerticalChart F →
+          OrdinaryTubeWolffVolumeBound F (Kakeya.realRpowENN delta (-eta)) →
+          ∀ Y : Kakeya.Streamlined.TubeShading F,
+            Y.IsLambdaDense (Kakeya.realRpowENN delta eta) → IsInSlopeWindow Y →
+            ∀ f : SlopeFunction, f.IsNonsingular → f 0 = 0 →
+              Kakeya.realRpowENN delta epsilon ≤ volume (twistedUnion Y f)
+
+theorem not_pureWZ2NormalizedOrdinaryTubeWolffProjectionStatement :
+    ¬ PureWZ2NormalizedOrdinaryTubeWolffProjectionStatement := by ...
+\end{lstlisting}
+\end{minipage}
+
+\paragraph{Formal repair with zero downstream cost.}
+Rather than altering the fine unit-segment tubes, we replace the unit-length coarse test in Proposition~7.1 by \emph{length-$32$ dilated coarse capsules} $32 \cdot T_r$ (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/DilatedTubeWolff.lean}{20}{DilatedTubeWolffVolumeBound}\texttt{\small\ F 32}). Within the bounded vertical chart, axis length~$32$ spans the entire working ball along any supporting line, so every parameter cluster of radius~$r$ fits inside a coarse capsule of radius $20r$ and axis length~$32$, rigorously yielding~\eqref{eq:param-frostman} with explicit constant $128{,}000\,C = 320 \cdot 20^2 C$. Crucially, Proposition~6.8 assumes the \emph{Convex} Wolff Axiom for \emph{arbitrary convex sets} $W \subset \R^3$. Since $32 \cdot T_r$ is convex with volume $O(r^2)$, CWA supplies the corrected length-$32$ hypothesis immediately and adds \textbf{no extra assumption} to Proposition~6.8 or Theorem~\ref{thm:wz2-52}.
+
+\subsection{Sign, orientation, and parameter-bookkeeping corrections}
+\label{sec:other-discrepancies}
+
+Table~\ref{tab:discrepancies} collects all substantive mathematical discrepancies identified across both the core WZ1/WZ2 route and the supporting pillars. Five merit brief commentary:
+
+\begin{enumerate}[leftmargin=2em]
+\item \textbf{Exponent sign in WZ2~(6.11) / Lemma~6.7.} WZ2 prints $|\pi_f(E_Y)| \lesssim \delta^{\sigma+\eps}$. Because each horizontal slice at height $z = t$ is a $(\delta, 1-\sigma, \delta^{-\eps})_1$-ADset, its $\delta$-covering number is at most $\delta^{-\eps}\delta^{-(1-\sigma)}$; multiplying by $O(\delta)$ and integrating over $t \in [-1,1]$ yields $|\pi_f(E_Y)| \lesssim \delta^{\sigma-\eps}$ (weaker for $\delta < 1$). Taking lower exponent $\sigma/4$ and structural loss below $\sigma/4$ still gives the contradiction $\delta^{\sigma/4} \le |\pi_{\tilde{f}}(C)| \lesssim \delta^{3\sigma/4}$.
+
+\item \textbf{Swapped line orientation in WZ1 Theorem~5.2.} For $\{a \cdot (b_1 - b_2) : (a, b_1, b_2) \in H\}$ ($a \in F$, $b_i \in G$), lack of expansion forces $b_1 - b_2$ to align with a unit vector $v$---so the \emph{endpoint set $G$} concentrates near an \emph{affine line} $b + \R v$---while the \emph{coefficient set $F$} must be nearly orthogonal to $v$, concentrating near the \emph{origin line} $\R v^\perp$. (Concrete check: $F = \{0\} \times [\frac{1}{2}, \frac{3}{4}]$, $G = [\frac{1}{2}, \frac{3}{4}] \times \{1\}$ makes every dot difference vanish while $G$ stays bounded away from the horizontal axis.) WZ1~v2 transposed the two roles; Lean defines \leanlink{MyLeanRepo/Kakeya/Assouad/WZ1/Statements.lean}{1105}{WZ1ProjectionDichotomyConclusion} with the corrected orientation.
+
+\item \textbf{Reversed ratios and uniformization parameters in WZ2 Section~7.} WZ2 Definition~7.2 prints $\cE_\delta(A \cap B_r) \le C(\delta/r)^s$ instead of $C(r/\delta)^s$; WZ1~(4.22)--(4.23) prints $(\rho/\tau)^{1-\sigma}$ instead of $(\tau/\rho)^{1-\sigma}$; WZ2 Lemma~7.9 interchanges the logarithmic block length $T$ and the number of levels $m$ in $\delta = 2^{-mT}$; and the proof of WZ2 Lemma~7.11 prints $\rho^{s/n} \le \rho$ instead of $\rho^{s/n} \ge \rho$ (for $0 < \rho \le 1$, $s \le n$).
+
+\item \textbf{Absolute $C^2$ bound in PYZ Theorem~1.7.} As explained in Section~\ref{sec:pyz}, the pairwise cinematic axioms control differences $\|f - g\|_{C^2}$ rather than individual $C^2$ norms, so a family-uniform threshold $\delta_0$ requires fixing an absolute bound $\sup_{f \in \cF} \|f\|_{C^2} \le M$ first.
+
+\item \textbf{Two-set denominator and inequality direction in OSW25.} OSW25 Corollary~2.4 prints $|Y|_\delta^2$ in the denominator for general $X, Y$, whereas the verified two-set inequality (\leanlink{MyLeanRepo/OSW/RuzsaCorollaries.lean}{35}{ProductLikeIncidence.OSW.corollary2_4}) has $|X|_\delta |Y|_\delta$ (agreeing on $X = Y$). In OSW25 Theorem~2.8 (Marstrand projection), the printed $\lesssim_d I_1(\mu)^{-1}$ is reversed; the expansion proof uses the Cauchy--Schwarz lower bound $\gtrsim_d I_1(\mu)^{-1}$.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.10\textwidth}@{}}
+\toprule
+\textbf{Source location} & \textbf{Printed / literal claim} & \textbf{Formalized correction \& mathematical reason} & \textbf{Lean cex?} \\
+\midrule
+WZ2 Lem.~6.6 & Absolute mass $\sum|Y(T)\cap(\R^2\times J)| \ge \delta^\eta|J|$ & Normalized mass $\gtrsim \delta^{O(\eta)+2}(\#\T)|J|$ + multiplicity bounds; WZ2 lacks $\#\T \lesssim \delta^{-2}$. & --- \\
+WZ2 Prop.~7.1 (offset) & Nonsingular $f$ ($1\le|f'|\le 2, |f''|\le 1/100$) with uniform $\delta_0$ & Fix $f(0)=0$ in Prop.~7.1/6.8; shear $A_s$ in Lem.~6.7 + quantitative $1+|f(0)|\le\delta^{-a}$ from Prop.~6.5. & \textbf{Yes} (Thm.~\ref{thm:offset-cex}) \\
+WZ2 Prop.~7.1 (longit.) & Ordinary unit-length coarse tubes $T_r$ imply parameter Frostman & Use length-$32$ dilated capsules $32\cdot T_r$; free from CWA in Prop.~6.8 since $32\cdot T_r$ is convex. & \textbf{Yes} (Thm.~\ref{thm:longitudinal-cex}) \\
+WZ2 Lem.~6.7 / (6.11) & $|\pi_f(E_Y)| \lesssim \delta^{\sigma+\eps}$ & True AD/Fubini bound is $\delta^{\sigma-\eps}$; still contradicts $\delta^{\sigma/4}$ for $\eps < 3\sigma/4$. & --- \\
+WZ1 Thm.~5.2 & $F$ near affine line, $G$ near line through origin & Swapped: $G$ concentrates near affine line $b+\R v$, $F$ near orthogonal origin line $\R v^\perp$. & --- \\
+WZ2 Def.~7.2 & Katz--Tao bound $C(\delta/r)^s$ & Reversed ratio: corrected to $C(r/\delta)^s$ as required by Lem.~7.11 and cinematic input. & --- \\
+WZ1 (4.22)--(4.23) & Grain-count quotient $(\rho/\tau)^{1-\sigma}$ & Reversed exponent: corrected to $(\tau/\rho)^{1-\sigma}$ matching Lemma~4.9. & --- \\
+WZ2 Lem.~7.9 / 7.11 / P.~7.1 & Swapped $m,T$; $\rho^{s/n}\le\rho$; saturated KT; $N\le\eps^{-2}$ & Separate $m,T$; $\rho^{s/n}\ge\rho$; track density deficit $\kappa$; clean finite budget $N \ge \log\theta/\log(1-\theta)$. & --- \\
+PYZ Thm.~1.7 & $\delta_0$ depends only on $(D,K,\eps)$ & Pairwise condition misses singleton oscillation; fix absolute $\sup\|f\|_{C^2} \le M$ before $\delta_0$. & --- \\
+OSW25 Cor.~2.4 & Denominator $|Y|_\delta^2$ for general $X,Y$ & Verified two-set denominator is $|X|_\delta|Y|_\delta$ (agrees on $X=Y$ in ring theorem). & --- \\
+OSW25 Thm.~2.8 & Printed $\lesssim_d I_1(\mu)^{-1}$ & Reversed sign: Cauchy--Schwarz lower bound $\gtrsim_d I_1(\mu)^{-1}$ used in expansion proof. & --- \\
+CV Lem.~3 & $\deg p$ without positivity bound & Constant $p\ne 0$ has $Z_p=\varnothing$ and positive visibility; require $\deg p \ge 1$ (or $1+\deg p$). & --- \\
+\bottomrule
+\end{tabularx}
+\caption{Summary of substantive mathematical discrepancies identified and resolved during formalization.}
+\label{tab:discrepancies}
+\end{table}
+
+\subsection{Harmonic-analysis idioms versus type-theoretic interfaces}
+\label{sec:idioms}
+
+A complementary lesson for working analysts is why intermediate Lean declarations often carry richer structure than textbook prose while remaining mathematically equivalent:
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Retained provenance packets.} In informal prose, after passing to a refined configuration $(\T', Y')$, one freely recalls that ``by the preceding pigeonholing, active multiplicity is constant'' or ``we re-apply Proposition~6.2 to the coarse family just built.'' In Lean, eliminating $\exists (\T', Y'), \dots$ forgets every construction byproduct not named in the statement. We therefore bundle auxiliary witnesses---constant fine multiplicity, coarse-fine incidence degrees, rigid bridges between ordinary and cropped tubes (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/PropStickyReentry.lean}{165}{PureWZ2PropStickyReentryData}), and the source scale $\delta_{\mathrm{source}}$ controlling $|f(0)|$---in record types passed downstream and projected back to clean paper statements at the endpoints.
+\item \textbf{Exact domain and covector transport of the plane map.} WZ1 Definition~4.1 defines $V$ on $E_Y$, yet later displays quantify over $p \in \R^3$. Our formal \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Grains.lean}{66}{PureWZ2LocalGrainData} restricts $V : E_Y \to S^2$; whenever a proof inspects a cell center, it selects an occupied anchor in $E_Y$ and compares balls. Under an affine map $x' = Ax + b$, the normal transforms as a covector proportional to $A^{-\mathsf{T}} V$ rather than $AV$, which must be proved explicitly during anisotropic rescaling in Proposition~6.5.
+\item \textbf{Indexed tube families and parameter deduplication.} Lean models $\T$ as an indexed finite family, allowing distinct indices to share line parameters. In the cinematic assembly step of Lemma~7.12, replicating tubes without first clustering by $(a,b,d)$ and picking one representative per cluster would stack arbitrarily many duplicate indices onto a single curve, breaking the $O(1)$ assignment multiplicity bound.
+\item \textbf{Two-layer rescaling bridges.} WZ2 Definition~2.12 uses circumscribed outer John ellipsoids, whereas downstream geometric arguments use explicit orthogonal-plus-transverse axial scalings (\leanlink{MyLeanRepo/Kakeya/Assouad/WZ1/UnitRescaling.lean}{161}{unitRescalingMap} via Householder reflection to $e_3$). Rather than weakening the top-level definition, we prove an explicit comparison certificate (\leanlink{MyLeanRepo/Kakeya/Assouad/PropStickyDefinition2_12RescalingBridge.lean}{183}{WZ2PaperAssouadToLiteralRescalingCertificate}) translating between the two normalizations.
+\end{itemize}
+
+%======================================================================
+\section{Formalizing the Supporting Harmonic Analysis Pillars}
+\label{sec:pillars}
+%======================================================================
+
+None of the external harmonic-analysis theorems cited by Wang and Zahl are left as axioms. Rather than treating these six pillars as opaque dependencies, we highlight the mathematical proof routes we chose and explain \emph{why} formalization forced specific formulations in each case.
+
+\subsection{Wolff's hairbrush bound and endpoint multilinear Kakeya via Borsuk--Ulam}
+\label{sec:cv}
+
+Wolff's hairbrush estimate~\cite{Wolff95} enters solely at the start of the contradiction loop to ensure $\sigma_{\mathrm{CW}} \le \frac{1}{2} < 1$ (\leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Core.lean}{66}{PureWZ2WolffVolumeFloor}); we formalize this closed volume bound directly in \fpath{MyLeanRepo/Kakeya/Hairbrush} ($\approx 8{,}100$ lines across $12$ files) rather than the full maximal-function inequality.
+
+To establish weak planiness in Proposition~6.3, WZ1 Theorem~4.2 invokes the endpoint multilinear Kakeya inequality in $\R^3$. We formalize Carbery and Valdimarsson's self-contained Borsuk--Ulam proof~\cite{CV} specialized to dimension~$3$, including a standalone Lean~4 proof of the Borsuk--Ulam theorem ($\approx 25{,}700$ lines in \fpath{Kakeya/BorsukUlam}) and the $3$-dimensional multilinear argument ($\approx 122{,}900$ lines in \fpath{Kakeya/CV}). Mathematically, the proof proceeds in four stages:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item \emph{Finite cube factorization} reduces the integral inequality to constructing nonnegative weights $S_j(Q,T)$ on unit cubes $Q$ whose column sums along each line $T$ are $O(1)$ and whose product dominates $e(T_1) \wedge e(T_2) \wedge e(T_3)\, M(Q)^3$.
+\item \emph{Directional area and visibility} assign to a hypersurface $Z$ its directional surface area $\surf_e(Z) := \int_Z |e \cdot n_Z|\,d\cH^2$, its centrally symmetric convex visibility body $K(Z) := \{u \in B(0,1) : \surf_u(Z) \le 1\}$, and $\vis(Z) := |K(Z)|^{-1/3}$, together with mollified averages $K_\tau, \vis_\tau$ over nearby polynomials.
+\item \emph{Polynomial visibility via Borsuk--Ulam} (\leanlink{MyLeanRepo/Kakeya/CV/PolynomialVisibilityComplete.lean}{41}{polynomial_visibility_complete}) classifies polynomials with low visibility into antipodal bad sets $A_i \subset S^N$ ($A_i \cap \overline{-A_i} = \varnothing$), invokes an antipodal covering consequence of Borsuk--Ulam (\leanlink{MyLeanRepo/Kakeya/CV/PolynomialBadSetCover.lean}{14}{polynomial_bad_set_cover}) to find a polynomial $p$ of degree $k \lesssim (\sum_Q M(Q)^3)^{1/3}$ outside all bad sets, achieving $\vis_\tau(Z_p \cap Q) \gtrsim M(Q)$ simultaneously on every cube.
+\item \emph{Cylinder surface-area bounds} ($\surf_{e(T)}(Z_p \cap T) \lesssim k$) supply the required column bounds.
+\end{enumerate}
+
+Three subtle mathematical obligations emerged during formalization:
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Positive degree bound in CV Lemma~3 (\leanlink{MyLeanRepo/Kakeya/CV/Targets/VisibilityDegreeBound.lean}{17}{visibility_degree_bound}).} The manuscript bounds $\vis(Z_p \cap Q)^{3/2} \lesssim \deg p$. However, for a nonzero constant polynomial $p$, $Z_p = \varnothing$, so $K(\varnothing) = B(0,1)$ and $\vis(\varnothing) = |B(0,1)|^{-1/3} > 0$ while $\deg p = 0$. One must require $k \ge 1$ (or write $1 + \deg p$).
+\item \emph{Negligible singular set via squarefree reduction.} Because our formal directional surface area integrates against the polynomial unit normal $\nabla p / \|\nabla p\|$, the formal lemma carries an explicit hypothesis that the singular set $\{p = 0, \nabla p = 0\}$ is $\cH^2$-negligible; passing to a squarefree presentation supplies this hypothesis before the estimate is invoked.
+\item \emph{Quantitative colouring margin.} In the topological ellipsoid-colouring step, mere uniqueness of the approximating ellipsoid does not survive small perturbations of the polynomial parameters; the formal colouring retains an explicit $\alpha^3$ separation margin to make stability rigorous.
+\end{itemize}
+The sticky endpoint consumes the $3$-dimensional shaded estimate via \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Grains/PaperCV.lean}{296}{paper_cv_broad_set_estimate} (on cropped full-line shadings rescaled by $6\delta$), while a standalone finite-segment theorem \leanlink{MyLeanRepo/Kakeya/CV/MultilinearKakeya/Complete.lean}{14}{multilinear_kakeya_three} is also verified.
+
+\subsection{Why we chose OSW25 for additive combinatorics and discretized projections}
+
+Orponen and Shmerkin's discretized Furstenberg theorem relies on a discretized sum-product / ring theorem. Older proofs of such theorems weave through multi-paper Bourgain discretized sum-product machinery with substantial analytic overhead. Much like the decision in~\cite{BestFLT} to prove Kummer's lemma via Hilbert's Theorems~90--94 rather than waiting for global class field theory, we adopted the streamlined November~2025 proof of O'Regan, Shmerkin, and Wang~\cite{OSW25}. We formalized all seventeen numbered results of OSW25 ($\approx 135{,}500$ lines across $267$ files in \fpath{MyLeanRepo/} and \fpath{ProductLikeIncidence/}): the discretized Ruzsa triangle inequality, Pl\"unnecke--Ruzsa, Balog--Szemer\'edi--Gowers, Marstrand's inverse-energy projection estimate, the Frostman reduction, and the discretized strong and weak ring theorems.
+
+Beyond the two-set Corollary~2.4 denominator and reversed Marstrand inequality noted in Section~\ref{sec:other-discrepancies}, formalizing the strong ring theorem highlighted two genuinely mathematical points. First, the lattice covolume in the general statement requires $|\det L|$ rather than $\det(L)^{-1}$ for an arbitrary invertible linear map $L$. Second, the measure hypothesis in the expansion theorem must be an \emph{all-scale} Frostman bound $\mu(B(x,r)) \le C r^\kappa$ for every $r > 0$, not merely for $r \ge \delta$: an atomic measure can satisfy a finite-scale bound above $\delta$ yet fail the continuous-scale energy reduction. Accordingly, the formal proof keeps cell-volume bounds and covering-number bounds distinct until dyadic discretization justifies their interchange.
+
+\subsection{The discretized Furstenberg estimate (OS)}
+
+We formalize Orponen and Shmerkin's discretized Furstenberg estimate~\cite{OS} (\leanlink{MyLeanRepo/discretised_furstenberg_estimate.lean}{28}{discretised_furstenberg_estimate}, $\approx 221{,}600$ lines across $429$ files) over the open range $0 < s < t < 2$, including compact uniformity of the incidence gain $\eps(s,t)$ away from the boundary. Two modeling subtleties proved essential:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item \emph{Incidence-preserving passage from ordinary lines to dyadic tubes.} OS first proves the estimate for dyadic point squares and dyadic slope-intercept tubes, whereas downstream applications use Euclidean $\delta$-neighbourhoods of lines. Simply rounding a line's slope-intercept parameters $(a,b)$ to a dyadic grid does \emph{not} guarantee that the rounded line still meets the same $\delta$-square; the formal transfer therefore includes an explicit incidence-preserving enlargement.
+\item \emph{Separating bad-scale and uniformization losses.} In the multiscale decomposition (OS Proposition~8.1), where scales are partitioned along powers of a dyadic step parameter $\Delta \in (0,1)$, conflating bad-scale losses with uniformization constants breaks the quantifier order. Our interface keeps them separate---requiring $(1 + \frac{6}{t-s})(\eps + \frac{2\log 9}{\log(1/\Delta)}) < t - s$ and returning constants of the form $81 \Delta^{-4} r_j^{\eps_{\mathrm{bad}}}$---so that the source loss $\eps$ and step $\Delta$ are fixed before the number of scale blocks~$m$.
+\end{enumerate}
+
+\subsection{Radial projections and the slope dichotomy (OSW and WZ1 Section~8)}
+\label{sec:radial}
+
+WZ1 Section~8 deduces the dot-product expansion dichotomy from Orponen, Shmerkin, and Wang's radial thin-tube bootstrap~\cite{OSW} (Lemma~2.8 in the Sept.~2022 arXiv version, cited as Lemma~2.9 in WZ1; formalized across $58$ files / $\approx 33{,}300$ lines in \fpath{RadialBootstrapping/}, plus the WZ1 Section~8 assembly in \fpath{Kakeya/Assouad/}). Our development implements hypergraph uniformization (Lemma~8.1), robust Kaufman projections (Theorem~8.2), measure-to-discrete thin-tube conversion (Lemma~8.3), the radial bootstrap (Proposition~8.6), and two-ends strip localization (Lemmas~8.10--8.13).
+
+Three points clarify why the formal statements read as they do:
+\begin{itemize}[leftmargin=1.8em]
+\item \emph{Exceptional-fraction change in WZ1 Lemma~8.3.} Converting a measure-valued thin-tube relation $E \subset \supp\nu_1 \times \supp\nu_2$ of product measure $1 - c$ into a cellwise bound holding for \emph{every} retained discrete point via Markov thresholding cannot preserve both the exact constant $4^\beta K/c$ and the exact retained fraction $1 - c$ simultaneously; our formal lemma tracks the adjusted fraction and counting constant explicitly.
+\item \emph{Unit-ball support normalization.} The OSW radial bootstrap requires bounded support; our public Lean theorem therefore states support in $B(0,1)$ explicitly rather than leaving it implicit from the ambient geometry.
+\item \emph{Active vertices and one-endpoint concentration.} In WZ1 Proposition~8.9, the closed theorem consumed by Proposition~6.4 (\leanlink{MyLeanRepo/Kakeya/Assouad/WZ1/WellSeparatedProjectionUnion.lean}{45}{wz1_well_separated_projection_union}) operates on a separated, uniformly dense tripartite graph $H \subset F \times G_1 \times G_2$ and returns affine-line concentration on the \emph{active vertices} of at least one endpoint class $G_1$ or $G_2$. When $G_1, G_2 \subset G$ in the slope argument, concentration in either class immediately gives concentration in $G$, while avoiding a false claim of simultaneous concentration in two arbitrary independent sets.
+\end{itemize}
+
+\subsection{The cinematic maximal estimate (PYZ)}
+\label{sec:pyz}
+
+To close the one-step area comparison in Lemma~7.12, we formalize the cinematic maximal machinery of Pramanik, Yang, and Zahl~\cite{PYZ} in \fpath{MyLeanRepo/Kakeya/Cinematic} ($\approx 103{,}900$ lines across $429$ files), covering quasi-products, bipartite tangency rectangle counting, two-ends selection, and the $L^{3/2}$ maximal bound.
+
+A striking mathematical lesson arose in PYZ Theorem~1.7. The printed theorem states that the small-scale threshold $\delta_0$ depends only on the doubling constant $D$, cinematic constant $K$, and loss $\eps$. However, Definition~1.6 constrains only \emph{pairwise differences} $\inf_t(|f-g| + |f'-g'| + |f''-g''|) \ge K^{-1}\|f-g\|_{C^2}$ and the diameter of $\cF$. A singleton family $\cF = \{f\}$ consisting of an arbitrarily rapidly oscillating curve has diameter~$0$ and satisfies the pairwise condition vacuously, yet at any fixed scale $\delta$ its Euclidean $\delta$-graph neighbourhood can cover a fixed proportion of $[0,1]^2$. Thus a threshold uniform over all families requires fixing an absolute bound $\sup_{f \in \cF} \|f\|_{C^2} \le M$ prior to choosing $\delta_0$. While the general $(\alpha, \zeta)$ normalized statement is recorded as \leanlink{MyLeanRepo/Kakeya/Cinematic/Statements.lean}{823}{Kakeya.Cinematic.Theorem1_7UniformC2Statement}, the closed theorem consumed by sticky Kakeya is the $L^{3/2}$ interface \leanlink{MyLeanRepo/Kakeya/Cinematic/Section5/UniformC2ConcreteAssembly.lean}{152}{wz2_uniformC2_input}, specialized to the fixed constants ($M = 40$, $C_{\mathrm{KT}} = 10^5$) produced by bounded parameter blocks and normalized slopes in WZ2 Section~7.
+
+%======================================================================
+\section{Proof Auditing, Downstream Integration, and Scale Profile}
+\label{sec:audit}
+%======================================================================
+
+\subsection{The dual-layer audited proof atlas}
+
+When a formalization reaches tens of thousands of declarations, a traditional Lean blueprint---whose dependency edges are entered manually via \LaTeX\ \verb|\uses{...}| macros---can quietly drift from the proof terms actually verified by the kernel. To keep the development transparent to mathematicians, our repository aligns two independent layers over a shared $102$-node catalogue:
+\begin{enumerate}[label=(\arabic*),leftmargin=2em]
+\item \textbf{The expert mathematical layer} (\fpath{blueprint/expert-atlas.json}, built from an independent mathematical roadmap \fpath{wz2_theorem_5_2_dependency_atlas.tex}), comprising $102$ nodes, $237$ recorded edges, and $6$ external groups across one core overview and nine branch views.
+\item \textbf{The kernel-audited Lean layer} (\fpath{blueprint/lean-declarations.json} and \fpath{lean-dependencies.json}), extracted directly from the compiled Lean~4 environment rooted at \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Theorem5_2Unconditional.lean}{46}{PureWZ2Theorem5_2Unconditional} ($187$ blueprint graph nodes and $352$ verified edges).
+\end{enumerate}
+
+The published blueprint site allows a reader to toggle between expert mathematical connections and kernel-verified Lean paths on the same visual layout. Every displayed Lean edge corresponds to a nonempty transitive kernel-reference path, and \verb|\leanok| badges are reserved strictly for nodes whose formalized statement matches the displayed mathematical formulation---explicitly distinguishing proposition-valued definitions (such as \leanlink{MyLeanRepo/Kakeya/Assouad/WZ1/Statements.lean}{1105}{WZ1ProjectionDichotomyConclusion} or \leanlink{MyLeanRepo/Kakeya/Cinematic/Statements.lean}{823}{Theorem1_7UniformC2Statement}) from proved implications. Continuous integration re-runs the import and axiom audit before publishing the site and \texttt{doc-gen4} documentation.
+
+\subsection{Downstream contract and closing the 3D Kakeya conjecture}
+\label{sec:integration}
+
+In WZ3~\cite{WZ3}, Wang and Zahl reduce the full three-dimensional Kakeya conjecture to a multiscale sticky estimate (\emph{GWZ Theorem~7.3(A)}, \leanlink{final_contract.lean}{171}{StickyKakeya.StickyFrostmanEstimate}). Bridging our sticky theorem into Numina's formalization of the general WZ3 reduction motivated an instructive contract redesign documented in \fpath{final_contract.lean}:
+
+\begin{itemize}[leftmargin=1.8em]
+\item \textbf{Why leaf-anchored thickenings failed.} Earlier versions stated the every-scale Frostman and Katz--Tao hypotheses by anchoring at the $\rho$-thickening $T_{i_0}^{(\rho)}$ of each leaf tube. That reading forced factor-$2$ anchor inflation, required carrying fibre-comparability as a separate hypothesis across every refinement, and produced an \emph{unsatisfiable} thickened Katz--Tao condition: bounding $\Delta_{\max}(\T^{(\rho)}) \le A$ on a multiplicity-preserving family forces $\#\T \lesssim A$, impossible for $\approx \delta^{-2}$ tubes with $A = \delta^{-o(1)}$.
+\item \textbf{Node-anchored uniform hierarchy.} Re-basing both predicates on a single nested cover bundle \leanlink{Kakeya/ShadedUniform.lean}{336}{ShadedUniformTubeSet} along the grid $\rho_k = \delta^{k/N}$ ($N = \lceil \log\log(1/\delta)\rceil$) evaluates the Frostman bound on each node's leaf class $\T[T_\rho]$ inside the node itself, and evaluates the Katz--Tao bound $\Delta_{\max}$ on the \emph{node family} $\T_\rho$ (each node counted once) supplemented by an explicit leaf-scale density bound $\Delta_{\max}(\T) \le \delta^{-\eta}$. Fibre comparability becomes an automatic consequence of the uniform bundle.
+\end{itemize}
+
+In \fpath{MyLeanRepo/Kakeya/Integration/CompetitorStickySpace3.lean}, \leanlink{MyLeanRepo/Kakeya/Integration/CompetitorStickySpace3.lean}{56}{stickyFrostmanEstimate_space3} bridges \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Theorem5_2Unconditional.lean}{46}{PureWZ2Theorem5_2Unconditional} into \leanlink{final_contract.lean}{171}{StickyKakeya.StickyFrostmanEstimate} via a supporting-line quotient cover with explicit dilation factor $561{,}626{,}000$. Combining this bridge with Numina's general reduction in \fpath{Kakeya/DimensionThree/Final.lean}, \fpath{FinalCheck.lean}, and \fpath{Comparator/Solution.lean} proves the classical three-dimensional Kakeya conjecture stated purely in Mathlib primitives:
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+abbrev Space := EuclideanSpace ℝ (Fin 3)
+
+def IsKakeya (K : Set Space) : Prop :=
+  IsCompact K ∧
+    ∀ v : Space, ‖v‖ = 1 →
+      ∃ x : Space, ∀ t : ℝ, t ∈ Set.Icc 0 1 → x + t • v ∈ K
+
+theorem wang_zahl_kakeya_dimH {K : Set Space} (hK : IsKakeya K) :
+    dimH K = 3 := by ...
+\end{lstlisting}
+\end{minipage}
+
+\subsection{Scale profile and reflections}
+
+Table~\ref{tab:stats} summarizes the repository footprint and kernel-audited transitive dependency closure at commit \texttt{7e86eba} (\texttt{v4.32.0-rc1}).
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r@{}}
+\toprule
+\textbf{Component / kernel audit metric} & \textbf{Files} & \textbf{Lines / Count} \\
+\midrule
+Core WZ1/WZ2 sticky argument (\fpath{Kakeya/Assouad}, \fpath{Streamlined}, \fpath{Geometry}) & 3{,}465 & 1{,}263{,}009 LOC \\
+Six internalized harmonic-analysis pillars (Wolff, CV/BU, OSW25, OS, OSW, PYZ) & 1{,}574 & 650{,}965 LOC \\
+Downstream integration bridge (\fpath{Kakeya/Integration}) & 14 & 6{,}274 LOC \\
+\textbf{Total sticky development (\fpath{MyLeanRepo/})} & \textbf{5{,}053} & \textbf{1{,}920{,}248 LOC} \\
+General 3D Kakeya reduction \& integration (\fpath{Kakeya/}, Numina) & 1{,}109 & 646{,}524 LOC \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Transitive kernel audit rooted at \leanlink{MyLeanRepo/Kakeya/Assouad/PureWZ2/Theorem5_2Unconditional.lean}{46}{PureWZ2Theorem5_2Unconditional}}} \\
+\quad Transitive project declarations (thms / defs / inductives / ctors / recs) & \multicolumn{2}{r}{43{,}861 \;(34{,}061 / 7{,}789 / 983 / 996 / 34)} \\
+\quad Mathlib \& Lean core library boundary declarations & \multicolumn{2}{r}{12{,}235} \\
+\quad Audited blueprint declarations (\fpath{lean-declarations.json}) & \multicolumn{2}{r}{299 \;(185 thms, 91 defs, 23 inductives)} \\
+\quad Axioms used across all audited declarations & \multicolumn{2}{r}{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}} \\
+\bottomrule
+\end{tabularx}
+\caption{Compact quantitative profile of the Lean~4 repository and kernel-audited dependency closure (toolchain \texttt{v4.32.0-rc1}, commit \texttt{7e86eba}).}
+\label{tab:stats}
+\end{table}
+
+Two characteristics of Table~\ref{tab:stats} reflect the nature of modern quantitative real analysis in Lean. First, \fpath{MyLeanRepo/} is intentionally fine-grained ($5{,}053$ files, averaging $\approx 380$ lines per file): decomposing multiscale arguments into small, single-responsibility modules keeps elaboration memory manageable and enables parallel work across independent branches. Second, explicit $\delta^{\pm\eps}$ quantifier budgets, \texttt{ENNReal}/\texttt{Real} casts, measurability and finite-volume certificates, and affine transport of tubes and shadings account for a large share of the formal text. Refactoring and compressing reusable components into lean Mathlib APIs is a natural follow-up effort.
+
+%======================================================================
+\section{Related Work and Outlook}
+\label{sec:related}
+%======================================================================
+
+Our work joins a rapidly expanding wave of large-scale formalizations of contemporary analysis, geometry, and number theory in Lean. Massot, van Doorn, and Nash~\cite{MassotSphereEversion} pioneered blueprint-driven geometric analysis with Gromov's $h$-principle and Smale's sphere eversion; Tao and collaborators rapidly formalized the Polynomial Freiman--Ruzsa conjecture~\cite{GGMT} over $\mathbb{F}_2^n$; Best et~al.~\cite{BestFLT} completed Fermat's Last Theorem for regular primes via Hilbert's Theorems~90--94; and Loeffler and Stoll~\cite{LoefflerStoll} formalized Riemann zeta and Dirichlet $L$-functions in Mathlib, illustrating (via the \texttt{riemannZeta 1} junk-value episode) how subtle statement pitfalls matter acutely in the era of automated theorem proving. Closest in analytical character is the recent formalization of Carleson's theorem on doubling metric measure spaces by Becker et~al.~\cite{BeckerCarleson}, which likewise tackled quantitative harmonic analysis and multiscale tree decompositions.
+
+Compared with these predecessors, the three-dimensional sticky Kakeya formalization synthesizes eight research papers spanning harmonic analysis, geometric measure theory, additive combinatorics, convex geometry, and algebraic topology (Borsuk--Ulam), and connects via a verified contract to Numina's formalization of WZ3~\cite{WZ3} to complete the formal proof of the three-dimensional Kakeya conjecture shortly after its mathematical resolution.
+
+\paragraph{Outlook.}
+Four self-contained libraries built during this project are broadly reusable well beyond the Kakeya problem and are natural candidates for refactoring and upstreaming into Mathlib: (i)~outer John ellipsoids and affine unit rescaling for convex bodies in $\R^n$; (ii)~the Borsuk--Ulam theorem and $3$-dimensional endpoint multilinear Kakeya; (iii)~the OSW25 discretized additive-combinatorics and projection toolkit (Ruzsa calculus, Pl\"unnecke--Ruzsa, BSG, discretized strong ring theorem, and Furstenberg/radial projection bounds); and (iv)~Frostman/Katz--Tao hierarchies, multiscale uniformization, and cinematic maximal estimates. More broadly, we hope that our formalized counterexamples (Section~\ref{sec:discrepancies}) and dual-layer proof atlas (Section~\ref{sec:audit}) demonstrate how formalization can serve working analysts as a sharp mathematical microscope for clarifying interfaces, quantifier orders, and hidden geometric assumptions in cutting-edge research.
+
+%======================================================================
+\section*{Acknowledgements}
+%======================================================================
+
+We thank the Lean and Mathlib communities for building the analysis, measure-theory, and linear-algebra foundations on which this project rests, and Project Numina for their collaboration on the downstream three-dimensional Kakeya interface contract. \emph{[Draft placeholder: add individual acknowledgements, seminar feedback, and referee thanks prior to submission.]}
+
+%======================================================================
+\section{Disclosures and Artifact Availability}
+\label{sec:disclosures}
+%======================================================================
+
+\paragraph{Code and blueprint artifact.}
+The complete Lean~4 source code, automated axiom/dependency audit scripts, \texttt{doc-gen4} documentation configuration, and interactive proof atlas are publicly available at \url{\ghrepo} (pinned to \texttt{leanprover/lean4:v4.32.0-rc1}; all links in this draft target commit \texttt{7e86eba}). \emph{[Draft placeholder: prior to AFM submission, tag a frozen archival release and record its Software Heritage persistent identifier (SWHID).]}
+
+\paragraph{AI tool usage disclosure (required by AFM).}
+\emph{[Draft placeholder for human authors --- AFM requires that submitted manuscripts be human-authored and include a complete disclosure detailing whether AI tools were used in preparing the manuscript, the Lean code, or both, specifying the tools and the tasks for which they were used. Before submission, replace this paragraph with an exact account of the ByteDance Seed AI4Math / LLM tools used during Lean formalization, human mathematician supervision (roadmap authoring, counterexample identification, contract design, blueprint auditing), and confirmation of human authorship of the final manuscript.]}
+
+\paragraph{Funding and conflicts of interest.}
+\emph{[Draft placeholder: disclose all institutional funding sources, grants, compute resources, and any subsidized access to software or AI tools, in accordance with AFM publishing policies.]}
+
+\bibliographystyle{alpha}
+\bibliography{references}
+
+\end{document}
